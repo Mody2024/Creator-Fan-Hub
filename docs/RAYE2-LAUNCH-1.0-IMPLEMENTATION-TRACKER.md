@@ -230,3 +230,57 @@ This tracker is scoped to the communication-first launch. It is separate from th
 - Expanded regression coverage for all four worker grants and runner call paths.
 - **Verification:** full GitHub Actions CI passed on commit `e41b52b5f59f6cde4f867d104359eb8b7c9c3422`: repository integration validation and automated tests, TypeScript, lint, Next.js production build, and media-worker image build. Run: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/46173115628
 - **Live acceptance/security state:** neither the Batch 16 nor Batch 17 migration has been applied to live Supabase. Existing live grants remain until separately approved and applied. No live database, Auth configuration, main branch, or production deployment was changed.
+
+
+---
+
+## Superseding live status — 2026-11-28
+
+This section supersedes earlier statements above that the following migrations had not yet been applied. It records the current live development-project state; it does **not** authorize a production deployment or a merge to `main`.
+
+### Batch 18 — Serialize scheduled public poll promotion
+
+- Added a transaction-scoped advisory lock to `raye2_open_due_polls()`, so simultaneous public page requests cannot promote multiple scheduled polls before either transaction sees the other's update.
+- Kept this one bounded poll-promotion function executable by `anon` and `authenticated`; it only opens one due poll when no poll is already open.
+- **Verification:** CI passed on `f1778c77595c41a7fc349c93b72552e813c87435`; workflow: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/46192166815
+- **Live:** migration applied successfully to the dedicated Supabase development project.
+
+### Batch 19 — Correct invite hook payload and schema access
+
+- Corrected the Before User Created hook to read `event.user.user_metadata.raye2_access_invite`, matching Supabase's documented hook payload. The prior `raw_user_meta_data` path would have rejected valid invitations.
+- Granted `supabase_auth_admin` usage on the `public` schema and execution of the hook function when that managed role exists. The hook remains revoked from `public`, `anon`, and `authenticated`.
+- Added a follow-up migration and regression assertion for the documented payload.
+- **Live verification:** database introspection confirms the Auth admin role has schema usage and hook execution; anon/authenticated do not. A transaction-scoped synthetic database check confirmed an email mismatch does not consume an invite and a valid matching invite increments usage once; the transaction was rolled back.
+- **CI:** full workflow passed on `4e45c01a94eb6f56017dc43990d5d058a548fa98`: repository validation (542 assertions), automated test step, TypeScript, lint, Next.js production build, and media-worker image build. Run: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/46193001874
+- **Still required before signup is enforced:** enable the Postgres function as Supabase Auth's **Before User Created** hook in Authentication → Hooks, selecting `public.raye2_before_user_created`. This setting is not exposed by the connected Supabase tools, so it has not been enabled from this session. Until enabled, do not treat public signup as invite-enforced.
+
+### Live migrations applied to the dedicated Supabase development project
+
+The following repository migrations were applied successfully on 2026-11-28:
+
+- `20261126120000_raye2_platform_invite_admission.sql`
+- `20261126130000_raye2_private_chat_attachments.sql`
+- `20261126140000_raye2_poll_realtime.sql`
+- `20261126150000_raye2_notification_search_path_hardening.sql`
+- `20261126160000_raye2_guard_maintenance_rpcs.sql`
+- `20261128100000_raye2_poll_open_scheduler_lock.sql`
+- `20261128104500_raye2_auth_hook_metadata_key_fix.sql`
+
+The live migration ledger records all seven names. The two older YouTube migration version-ID differences described in the November 26 audit remain a separate historical ledger-reconciliation item; no history rewrite or destructive reconciliation was attempted.
+
+### Post-migration live security checks
+
+- Confirmed `raye2_platform_invites` exists with RLS enabled.
+- Confirmed anon and authenticated roles cannot execute message-retention sweep workers; `service_role` can.
+- Confirmed the bounded scheduled-poll opener remains executable by anon/authenticated as intended.
+- Confirmed the Auth hook is not executable by anon/authenticated and is executable by `supabase_auth_admin`.
+- Supabase Security Advisor now reports 45 RLS-enabled tables without policies and 60 anon-callable SECURITY DEFINER functions. The remaining public functions were reviewed as intentionally public read endpoints or bounded public actions (public poll voting, idea submission, watch/view progress guards, and the serialized scheduled-poll opener); do not blanket-revoke them. The 45 no-policy tables are largely RPC/service-role-only tables and need grant-level review, not automatic policy creation.
+- Compromised-password protection remains disabled and needs an Auth dashboard setting change.
+- These are targeted grant/function checks, not a penetration test.
+
+### Preview / release boundary
+
+- Vercel Preview for `development` is configured as a separate project, `creator-fan-hub-dev`, and a deployment was created for commit `4e45c01a94eb6f56017dc43990d5d058a548fa98`. The deployment was still building at the last status check; verify it reaches READY before sharing it as a current preview.
+- HTTP smoke requests to `/`, `/raye2`, `/groups`, `/community`, `/events`, `/raye2/invite`, and `/creator/raye2` returned HTTP 200 on the preceding READY preview. This only verifies route responses, not signed-in workflows.
+- No changes were made to `main`, the production deployment, or production Supabase configuration.
+- Still outstanding: enable the Auth hook, enable compromised-password protection, complete the remaining per-function/table grant review, reconcile the historical YouTube migration ledger mismatch safely, and conduct the early-invite team's real account/device testing.
