@@ -20,7 +20,7 @@ test("platform invite table stores hashes only and is inaccessible to browser ro
 
 test("Before User Created hook fails closed and atomically consumes a matching invitation", () => {
   assert.match(migration, /function public\.raye2_before_user_created\(event jsonb\)/);
-  assert.match(migration, /raw_user_meta_data'->>'raye2_access_invite'/);
+  assert.match(migration, /user_metadata'->>'raye2_access_invite'/);
   assert.match(migration, /encode\(extensions\.digest\(v_token,'sha256'\),'hex'\)/);
   assert.match(migration, /for update/);
   assert.match(migration, /v_invite\.revoked_at is not null/);
