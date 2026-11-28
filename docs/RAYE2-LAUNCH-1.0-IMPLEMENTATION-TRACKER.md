@@ -284,3 +284,65 @@ The live migration ledger records all seven names. The two older YouTube migrati
 - HTTP smoke requests to `/`, `/raye2`, `/groups`, `/community`, `/events`, `/raye2/invite`, and `/creator/raye2` returned HTTP 200 on the preceding READY preview. This only verifies route responses, not signed-in workflows.
 - No changes were made to `main`, the production deployment, or production Supabase configuration.
 - Still outstanding: enable the Auth hook, enable compromised-password protection, complete the remaining per-function/table grant review, reconcile the historical YouTube migration ledger mismatch safely, and conduct the early-invite team's real account/device testing.
+
+
+---
+
+## Superseding owner-confirmed release snapshot — 2026-11-29
+
+The owner confirms that Supabase Authentication's **Before User Created** hook has now been enabled. The connected Supabase tools cannot read the dashboard toggle, so this is recorded as owner-confirmed rather than independently introspected. The hook function and its grants were independently checked in the database in the previous snapshot.
+
+### Owner decisions
+
+- Leaked-password protection is **accepted as a known Free-plan limitation** and is not a Launch 1.0 blocker. Do not upgrade the plan or add billing to enable it.
+- Early access remains invite-only, small and staged. Real account/device acceptance is assigned to the owner and invited testers.
+- Continue on `development`; do not merge `main`, promote a production deployment, or change production Supabase.
+
+### Current verified code and preview baseline
+
+- Latest code verification: commit `f64b8eb02b2cfb78423abb624008c767152f0858`, full CI passed: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/46193163814
+- Vercel Preview project: `creator-fan-hub-dev`; deployment for that commit reached `READY`.
+- HTTP 200 smoke checks passed on `/`, `/raye2`, `/groups`, `/community`, `/events`, `/raye2/invite`, and `/creator/raye2`. These are route-response checks only, not signed-in journey tests.
+- Vercel Preview has branch-scoped `NEXT_PUBLIC_SUPABASE_URL` and `NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY` entries for Git branch `development`. No secret values are recorded here.
+- The current Launch 1.0 design has a PWA manifest and service worker. The worker intentionally never caches authenticated pages, chat, API or Supabase responses.
+
+### Feature implementation clarification
+
+The historical feature matrix and design handoff were not kept current as the implementation evolved. Do not use the old `new-design` statuses as a statement that all these features are still absent. Current code now includes, among other things:
+
+- Paginated message history and independently paginated thread replies.
+- Message edit/delete, pin/unpin, bookmark, search, attachments and voice-message recording/playback.
+- Group creation, public/private membership, group topics, profile/rules controls and moderation/role operations.
+- Private-call and group-voice screen-share code paths, live-only capture, participant moderation, reconnect handling, push-to-talk, hand-raise queue and recording-consent controls.
+- Multi-select message polls, live result refresh and close controls.
+- Platform invitation creation, listing and revocation in the admin panel.
+
+These capabilities are implemented in code and covered by CI/source-contract tests to varying degrees; their real multi-account/device behavior is not certified until early-access acceptance.
+
+### Remaining environment / operational blockers
+
+- **Group voice is not operational in the current Vercel Preview yet:** `LIVEKIT_URL`, `LIVEKIT_API_KEY` and `LIVEKIT_API_SECRET` entries exist but are empty for Preview and Production. The group-voice token route correctly returns a service-unavailable response when they are absent. Do not describe group voice as live-ready until a free/approved LiveKit endpoint and credentials are configured and tested. Private peer-to-peer calls use STUN and optional TURN; TURN credentials are not configured, so some restrictive NAT/network combinations may fail.
+- **Self-hosted media worker is not deployed/running:** the worker image builds in CI, but no Preview service-role key is configured and no always-on worker host is attached. This is acceptable for Launch 1.0 while media upload/streaming stays Coming Soon to members; it blocks a later media release.
+- Leaked-password protection remains disabled and is explicitly accepted by the owner as a non-blocking plan limitation.
+- Historical YouTube migration version-ID drift remains documented. Do not rewrite the ledger or blindly replay those historical migrations.
+- Security Advisor snapshot after the applied migrations: 45 RLS-enabled tables without policies (136 RLS-enabled public tables total), 60 anon-executable SECURITY DEFINER functions, 409 authenticated-executable SECURITY DEFINER functions, 22 multiple-permissive-policy warnings, and 105 unindexed foreign-key notices. These findings require scoped grant/policy/index review; they are not a justification for blanket grants, blanket revocations, or indiscriminate index creation.
+- The 45 no-policy tables must continue to be checked for direct table grants; internal tables should remain RPC/service-role-only where designed.
+- The current CI checks compile/build and source contracts; it does not run real browser sessions with multiple distinct accounts or verify microphone, camera, display capture, audio routing, realtime delivery, email confirmation or actual LiveKit connectivity.
+
+### Final early-access acceptance gates
+
+1. Confirm a newly generated invitation link can create a new account; reject missing, wrong-email, expired, revoked and exhausted tokens. Confirm invite use is consumed exactly once under concurrent attempts.
+2. Test two-account DMs, group membership, private group denial, history pagination, thread replies, edit/delete, pin/bookmark, attachments, voice notes, polls, unread state and notification delivery.
+3. Test private calls on two different networks/devices, including call decline/end/reconnect and screen-share start/stop. Record TURN/NAT failures separately from application failures.
+4. Configure LiveKit only if group voice is to be included in this early-access round; otherwise keep group voice visibly unavailable rather than presenting a broken join control.
+5. Test group role boundaries with member, moderator, group owner, platform admin and owner accounts.
+6. Test Arabic/RTL and English, desktop/mobile layouts, keyboard focus and PWA installation/update/offline behavior.
+7. Re-run CI on the exact candidate commit and verify the matching Preview deployment is READY before distributing invitations.
+
+### Release status accounting
+
+- Implemented and CI-verified: the code batches listed above, including invitation admission, messaging, voice UI/control paths, group management, polls, moderation foundations, retention worker guards, and PWA assets.
+- Environment verified: Preview Supabase URL/key are present; latest Preview is READY; Supabase development migrations are applied; owner confirms the Auth hook is enabled.
+- Not verified live end-to-end: all multi-account/member journeys, private-call and screen-share hardware behavior, group voice (credentials absent), email-confirmation signup with the real Auth hook, and the full EN/AR accessibility/device matrix.
+- Not a Launch 1.0 blocker by owner decision: leaked-password protection on the current Free plan.
+- No honest single overall completion percentage is published until each frozen acceptance gate is either CI/environment verified or accepted by early-access testers. Do not substitute the historical platform-wide percentage.
