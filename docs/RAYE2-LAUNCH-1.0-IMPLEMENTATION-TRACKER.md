@@ -218,5 +218,15 @@ This tracker is scoped to the communication-first launch. It is separate from th
 - Added an additive migration that restricts the maintenance runner and due community-post publishing to a platform owner/admin or service role. Direct execution of internal expiry and message-deletion worker RPCs is revoked from anon/authenticated and retained for service_role; the SECURITY DEFINER runner invokes them internally.
 - Updated the community page and Raye2 client so global maintenance and scheduled community publishing only run after the signed-in account is confirmed as a platform owner/admin. Mini's, Clips and Moments read pages no longer trigger global cleanup for every visitor; expired entries are filtered by expiry timestamps.
 - Added regression coverage for role checks, function grants and gated page/client call paths.
-- **Verification status:** pending CI on this development head. The migration is not applied to live Supabase; the live project remains exposed until the migration is separately authorized and applied.
+- **Verification:** full GitHub Actions CI passed on commit `45c99f61b5d68d67ff4c56095faa5a646b26d611`: automated tests, static repository/migration validation, TypeScript, lint, Next.js production build, and media-worker image build. Run: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/45730164589
+- The migration is not applied to live Supabase; the live project remains exposed until the migration is separately authorized and applied.
 - No service-role secret was added to Vercel or Git. No live database, main branch or production deployment changed.
+
+## Batch 17 — 2026-11-28: Consolidate remaining lifecycle workers behind guarded maintenance
+
+- Extended the guarded maintenance runner to execute idle voice-room expiry, long-video expiry, watch-session expiry, and scheduled video publishing.
+- Revoked direct execution of those four global lifecycle workers from `public`, `anon`, and `authenticated`; retained service-role execution and the runner's owner-context internal calls.
+- Preserved the scheduled public-poll opener as a separate bounded operation: it only opens a due scheduled poll when no poll is already open. Added a regression assertion to document that intentional public entry point.
+- Expanded regression coverage for all four worker grants and runner call paths.
+- **Verification:** full GitHub Actions CI passed on commit `e41b52b5f59f6cde4f867d104359eb8b7c9c3422`: repository integration validation and automated tests, TypeScript, lint, Next.js production build, and media-worker image build. Run: https://github.com/Mody2024/Creator-Fan-Hub/actions/runs/46173115628
+- **Live acceptance/security state:** neither the Batch 16 nor Batch 17 migration has been applied to live Supabase. Existing live grants remain until separately approved and applied. No live database, Auth configuration, main branch, or production deployment was changed.
