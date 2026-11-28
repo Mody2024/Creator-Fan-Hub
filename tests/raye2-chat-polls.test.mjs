@@ -72,5 +72,5 @@ test("scheduled public poll promotion serializes concurrent callers", () => {
   assert.ok(lock >= 0, "scheduler must take a transaction-scoped advisory lock");
   assert.ok(openCheck > lock, "the open-poll check must happen after acquiring the lock");
   assert.ok(promotion > openCheck, "poll promotion must happen after the serialized invariant check");
-  assert.match(schedulerLock, /grant execute on function public\\.raye2_open_due_polls\\(\\) to anon, authenticated/);
+  assert.ok(schedulerLock.includes("grant execute on function public.raye2_open_due_polls() to anon, authenticated"));
 });
