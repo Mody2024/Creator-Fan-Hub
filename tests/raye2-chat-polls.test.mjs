@@ -4,11 +4,12 @@ import assert from "node:assert/strict";
 import { readFile } from "node:fs/promises";
 
 const read = path => readFile(new URL(path, import.meta.url), "utf8");
-const [migration, client, pollComponent, css] = await Promise.all([
+const [migration, client, pollComponent, css, schedulerLock] = await Promise.all([
   read("../supabase/migrations/20261116220000_raye2_chat_polls.sql"),
   read("../src/app/raye2/raye2-client.tsx"),
   read("../src/app/raye2/raye2-message-poll.tsx"),
-  read("../src/app/raye2/raye2.module.css")
+  read("../src/app/raye2/raye2.module.css"),
+  read("../supabase/migrations/20261128100000_raye2_poll_open_scheduler_lock.sql")
 ]);
 
 test("chat polls hang off a message and are member-readable only", () => {
@@ -61,4 +62,15 @@ test("conversation polls refresh live when members vote or a poll is closed", as
   assert.match(component, /table: "raye2_message_poll_votes", filter: "message_id=eq\." \+ messageId/);
   assert.match(component, /table: "raye2_message_polls", filter: "message_id=eq\." \+ messageId/);
   assert.match(component, /return \(\) => \{ void supabase\.removeChannel\(channel\); \}/);
+});
+
+
+test("scheduled public poll promotion serializes concurrent callers", () => {
+  const lock = schedulerLock.indexOf("pg_advisory_xact_lock");
+  const openCheck = schedulerLock.indexOf("where status = 'open'");
+  const promotion = schedulerLock.indexOf("update public.polls");
+  assert.ok(lock >= 0, "scheduler must take a transaction-scoped advisory lock");
+  assert.ok(openCheck > lock, "the open-poll check must happen after acquiring the lock");
+  assert.ok(promotion > openCheck, "poll promotion must happen after the serialized invariant check");
+  assert.match(schedulerLock, /grant execute on function public\\.raye2_open_due_polls\\(\\) to anon, authenticated/);
 });
