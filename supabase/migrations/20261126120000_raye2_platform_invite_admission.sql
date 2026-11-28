@@ -102,7 +102,7 @@ create or replace function public.raye2_before_user_created(event jsonb)
 returns jsonb language plpgsql security definer set search_path=''
 as $$
 declare
-  v_token text := event->'user'->'raw_user_meta_data'->>'raye2_access_invite';
+  v_token text := event->'user'->'user_metadata'->>'raye2_access_invite';
   v_email text := lower(btrim(coalesce(event->'user'->>'email','')));
   v_invite public.raye2_platform_invites%rowtype;
 begin
@@ -133,7 +133,12 @@ end;
 $$;
 revoke all on function public.raye2_before_user_created(jsonb) from public,anon,authenticated;
 -- Supabase provides this role. Local migration validation may use a plain PostgreSQL
--- instance without Supabase's managed roles, so guard the grant for that environment.
+-- instance without Supabase's managed roles, so guard the grants for that environment.
+do 'begin
+  if exists (select 1 from pg_roles where rolname = ''supabase_auth_admin'') then
+    execute ''grant usage on schema public to supabase_auth_admin'';
+  end if;
+end';
 do 'begin
   if exists (select 1 from pg_roles where rolname = ''supabase_auth_admin'') then
     execute ''grant execute on function public.raye2_before_user_created(jsonb) to supabase_auth_admin'';
