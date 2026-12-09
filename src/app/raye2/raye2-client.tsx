@@ -466,7 +466,9 @@ export default function Raye2Client() {
       .on("postgres_changes", { event: "*", schema: "public", table: "raye2_messages", filter: "conversation_id=eq." + selected.conversationId }, async (payload: { eventType: string; new: Partial<Message>; old: Partial<Message> }) => {
         const changed = payload.eventType === "DELETE" ? payload.old : payload.new;
         const messageId = typeof changed?.id === "string" ? changed.id : "";
-        const conversationId = typeof changed?.conversation_id === "string" ? changed.conversation_id : "";
+        // DELETE payloads contain only primary keys with the table's default
+        // replica identity; the conversation filter tells us which open chat changed.
+        const conversationId = typeof changed?.conversation_id === "string" ? changed.conversation_id : selected.conversationId;
         if (!messageId) return;
 
         if (payload.eventType === "DELETE") {
@@ -483,13 +485,11 @@ export default function Raye2Client() {
           return;
         }
 
-        // Re-fetch the row under the current user's RLS rather than trusting the
-        // limited realtime payload. This also gives inserts and edits one shape.
-        const { data: row, error } = await supabase.from("raye2_messages")
-          .select("id,conversation_id,sender_id,body,parent_message_id,edited_at,created_at,topic_id,attachment")
-          .eq("id", messageId).maybeSingle();
-        if (error || !row) return;
-        const message = row as Message;
+        // INSERT/UPDATE payloads include every published message column and
+        // have already passed Realtime's row-level visibility checks. Avoid a
+        // second REST request before showing an incoming message.
+        const message = changed as Message;
+        if (!message.conversation_id || !message.sender_id || !message.created_at) return;
         const messageConversationId = message.conversation_id;
         setMessages(current => current.some(item => item.id === message.id)
           ? current.map(item => item.id === message.id ? message : item)
@@ -591,12 +591,7 @@ export default function Raye2Client() {
         const { data, error } = await request;
         if (!active || error) return;
         const rows = ((data ?? []) as Message[]).slice().sort((left, right) => left.created_at.localeCompare(right.created_at));
-        if (!rows.length) {
-          // Start the cursor at now so an empty conversation does not repeatedly
-          // download an empty history window.
-          latestCreatedAt ??= new Date().toISOString();
-          return;
-        }
+        if (!rows.length) return;
 
         const newest = rows[rows.length - 1];
         if (!latestCreatedAt || newest.created_at > latestCreatedAt) latestCreatedAt = newest.created_at;
