@@ -120,13 +120,30 @@ export default function Raye2VoiceControls({ supabase, userId, conversationId, p
     if (!navigator.mediaDevices?.getUserMedia) throw new Error(copy.permission);
     const audio: MediaTrackConstraints = { echoCancellation: true, noiseSuppression: true, autoGainControl: true };
     if (inputDeviceIdRef.current) audio.deviceId = { exact: inputDeviceIdRef.current };
-    const stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+    let stream: MediaStream;
+    try {
+      stream = await navigator.mediaDevices.getUserMedia({ audio, video: false });
+    } catch (caught) {
+      const name = caught instanceof Error ? caught.name : "";
+      if (name === "NotAllowedError" || name === "SecurityError") {
+        throw new Error(isAr
+          ? "تم حظر الميكروفون. اسمح لـ Raye2 باستخدامه من إعدادات أذونات الموقع في المتصفح."
+          : "Microphone access was blocked. Allow it for Raye2 in your browser's site permissions.");
+      }
+      if (name === "NotFoundError" || name === "DevicesNotFoundError") {
+        throw new Error(isAr ? "لم يتم العثور على ميكروفون متصل." : "No microphone was found on this device.");
+      }
+      if (name === "NotReadableError" || name === "AbortError") {
+        throw new Error(isAr ? "الميكروفون مستخدم بالفعل أو غير متاح للنظام." : "The microphone is busy or unavailable to the browser.");
+      }
+      throw caught;
+    }
     localStreamRef.current = stream;
     const devices = await navigator.mediaDevices.enumerateDevices();
     setAudioInputs(devices.filter(device => device.kind === "audioinput"));
     setAudioOutputs(devices.filter(device => device.kind === "audiooutput"));
     return stream;
-  }, [copy.permission]);
+  }, [copy.permission, isAr]);
 
   const createPeer = useCallback(async () => {
     if (peerRef.current) return peerRef.current;
@@ -247,12 +264,17 @@ export default function Raye2VoiceControls({ supabase, userId, conversationId, p
       setActivePeerId(peerUserId);
       setRole("host");
       setCallState("calling");
-    } catch {
-      setError(copy.unavailable);
+    } catch (caught) {
+      const message = caught instanceof Error ? caught.message.toLowerCase() : "";
+      if (message.includes("not enabled")) {
+        setError(isAr ? "المكالمات الصوتية متوقفة من إعدادات الإدارة." : "Voice calling is disabled in the admin settings.");
+      } else {
+        setError(copy.unavailable);
+      }
     } finally {
       setBusy(false);
     }
-  }, [busy, conversationId, copy.unavailable, peerName, peerUserId, session, supabase, userId]);
+  }, [busy, conversationId, copy.unavailable, isAr, peerName, peerUserId, session, supabase, userId]);
 
   useEffect(() => {
     mountedRef.current = true;
@@ -331,7 +353,12 @@ export default function Raye2VoiceControls({ supabase, userId, conversationId, p
     });
 
     channel.subscribe(async (status: string) => {
-      if (!active || status !== "SUBSCRIBED") return;
+      if (!active) return;
+      if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+        setError(copy.failed);
+        return;
+      }
+      if (status !== "SUBSCRIBED") return;
       try {
         await channel.track({ user_id: userId, joined_at: new Date().toISOString() });
         setCallState(role === "host" ? "calling" : "connecting");
