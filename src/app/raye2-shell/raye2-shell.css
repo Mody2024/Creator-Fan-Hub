@@ -493,3 +493,18 @@ html.raye2-route-enter main[data-raye2-ws] { animation-name: raye2-fade-only; }
 .raye2-pagehead { display: grid; gap: 8px; padding: 20px 0 8px; max-width: 760px; margin-inline: auto; }
 .raye2-pagehead h1 { margin: 0; font-size: clamp(28px, 6vw, 44px); }
 .raye2-pagehead p { margin: 0; color: #a1a1aa; font-size: 16px; line-height: 1.6; }
+
+
+/* Responsive shell grids must be allowed to shrink so their inner scrollers work. */
+.raye2-shell-page,
+.raye2-frame,
+.raye2-frame-layout,
+.raye2-frame-main,
+.raye2-platform-grid { min-width: 0; max-width: 100%; }
+.raye2-frame-main { overflow-wrap: anywhere; }
+@media (max-width: 767px) {
+  .raye2-frame,
+  .raye2-frame-main,
+  .raye2-frame-layout,
+  .raye2-platform-grid { min-width: 0; width: 100%; }
+}
