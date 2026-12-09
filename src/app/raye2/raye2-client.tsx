@@ -463,7 +463,7 @@ export default function Raye2Client() {
           delete typingTimers.current[sender];
         }, 2800);
       })
-      .on("postgres_changes", { event: "*", schema: "public", table: "raye2_messages" }, async (payload: { eventType: string; new: Partial<Message>; old: Partial<Message> }) => {
+      .on("postgres_changes", { event: "*", schema: "public", table: "raye2_messages", filter: "conversation_id=eq." + selected.conversationId }, async (payload: { eventType: string; new: Partial<Message>; old: Partial<Message> }) => {
         const changed = payload.eventType === "DELETE" ? payload.old : payload.new;
         const messageId = typeof changed?.id === "string" ? changed.id : "";
         const conversationId = typeof changed?.conversation_id === "string" ? changed.conversation_id : "";
@@ -561,41 +561,79 @@ export default function Raye2Client() {
     };
   }, [supabase, userId, selected?.conversationId, loadData]);
 
-  // If the Realtime websocket drops, keep the currently open conversation fresh
-  // without forcing the user to reload the page. Polling stops as soon as it reconnects.
+  // Keep the open conversation fresh even when the websocket reports SUBSCRIBED
+  // but stops delivering row events. Poll only this visible conversation and only
+  // messages newer than the last row seen, so normal traffic stays lightweight.
   useEffect(() => {
     const conversationId = selected?.conversationId;
-    if (!supabase || !userId || !conversationId || chatRealtimeStatus === "live") return;
+    if (!supabase || !userId || !conversationId) return;
     let active = true;
+    let refreshing = false;
+    let latestCreatedAt: string | null = null;
+    const seenMessageIds = new Set<string>();
+
     const refreshVisibleConversation = async () => {
-      if (!active || document.visibilityState !== "visible") return;
-      const { data, error } = await supabase.from("raye2_messages")
-        .select("id,conversation_id,sender_id,body,parent_message_id,edited_at,created_at,topic_id,attachment")
-        .eq("conversation_id", conversationId)
-        .order("created_at", { ascending: false })
-        .limit(60);
-      if (!active || error || !data?.length) return;
-      const latestFirst = data as Message[];
-      const chronological = [...latestFirst].reverse();
-      setMessages(current => {
-        const merged = new Map<string, Message>();
-        for (const message of current) {
-          if (message.conversation_id === conversationId) merged.set(message.id, message);
+      if (!active || document.visibilityState !== "visible" || refreshing) return;
+      refreshing = true;
+      try {
+        let request = supabase.from("raye2_messages")
+          .select("id,conversation_id,sender_id,body,parent_message_id,edited_at,created_at,topic_id,attachment")
+          .eq("conversation_id", conversationId);
+
+        if (latestCreatedAt) {
+          request = request.gte("created_at", latestCreatedAt)
+            .order("created_at", { ascending: true })
+            .limit(50);
+        } else {
+          request = request.order("created_at", { ascending: false }).limit(60);
         }
-        for (const message of chronological) merged.set(message.id, message);
-        const otherConversations = current.filter(message => message.conversation_id !== conversationId);
-        return [...otherConversations, ...Array.from(merged.values())].sort((a, b) => a.created_at.localeCompare(b.created_at));
-      });
-      const latest = latestFirst[0];
-      if (latest) {
+
+        const { data, error } = await request;
+        if (!active || error) return;
+        const rows = ((data ?? []) as Message[]).slice().sort((left, right) => left.created_at.localeCompare(right.created_at));
+        if (!rows.length) {
+          // Start the cursor at now so an empty conversation does not repeatedly
+          // download an empty history window.
+          latestCreatedAt ??= new Date().toISOString();
+          return;
+        }
+
+        const newest = rows[rows.length - 1];
+        if (!latestCreatedAt || newest.created_at > latestCreatedAt) latestCreatedAt = newest.created_at;
+        const fresh = rows.filter(message => !seenMessageIds.has(message.id));
+        for (const message of rows) seenMessageIds.add(message.id);
+        if (!fresh.length) return;
+
+        setMessages(current => {
+          const merged = new Map(current.filter(message => message.conversation_id === conversationId).map(message => [message.id, message]));
+          for (const message of fresh) merged.set(message.id, message);
+          const otherConversations = current.filter(message => message.conversation_id !== conversationId);
+          return [...otherConversations, ...Array.from(merged.values())]
+            .sort((left, right) => left.created_at.localeCompare(right.created_at));
+        });
+
+        const latest = fresh[fresh.length - 1];
         setThreads(current => current.map(thread => thread.conversationId === conversationId && latest.created_at >= thread.updatedAt
           ? { ...thread, lastMessage: latest.body, updatedAt: latest.created_at }
-          : thread).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
+          : thread).sort((left, right) => new Date(right.updatedAt).getTime() - new Date(left.updatedAt).getTime()));
+
+        const senderIds = [...new Set(fresh.map(message => message.sender_id))].filter(id => id !== userId);
+        if (senderIds.length) {
+          const { data: people } = await supabase.from("member_profiles")
+            .select("user_id,handle,display_name,avatar_url")
+            .in("user_id", senderIds);
+          if (active && people?.length) {
+            setProfiles(current => ({ ...current, ...Object.fromEntries((people as Profile[]).map(person => [person.user_id, person])) }));
+          }
+        }
+      } finally {
+        refreshing = false;
       }
     };
+
     const resume = () => { void refreshVisibleConversation(); };
     void refreshVisibleConversation();
-    const timer = window.setInterval(resume, 6000);
+    const timer = window.setInterval(resume, 3500);
     document.addEventListener("visibilitychange", resume);
     window.addEventListener("focus", resume);
     return () => {
@@ -604,7 +642,7 @@ export default function Raye2Client() {
       document.removeEventListener("visibilitychange", resume);
       window.removeEventListener("focus", resume);
     };
-  }, [chatRealtimeStatus, selected?.conversationId, supabase, userId]);
+  }, [selected?.conversationId, supabase, userId]);
 
   useEffect(() => {
     if (!supabase || !userId || !selected?.conversationId) return;
