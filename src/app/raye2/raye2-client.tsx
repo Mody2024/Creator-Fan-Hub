@@ -57,6 +57,7 @@ export default function Raye2Client() {
   const supabase = useMemo(() => getSupabaseBrowserClient(), []);
   const [locale, setLocale] = useState<Locale>("en");
   const [userId, setUserId] = useState<string | null>(null);
+  const [authReady, setAuthReady] = useState(false);
   const [profile, setProfile] = useState<Profile | null>(null);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -302,21 +303,41 @@ export default function Raye2Client() {
   }, [supabase, isAr, t.chats, t.publicLabel, t.privateLabel]);
 
   useEffect(() => {
-    if (!supabase) return;
+    if (!supabase) { setAuthReady(true); return; }
     let alive = true;
-    void supabase.auth.getUser().then(async ({ data, error }: { data: { user: { id: string } | null }; error: unknown }) => {
-      if (!alive) return;
-      if (error || !data.user) { setUserId(null); return; }
-      setUserId(data.user.id);
-      try { await loadData(data.user.id); } catch { setStatus(t.failed); }
-    });
     const { data: authListener } = supabase.auth.onAuthStateChange((_event: string, session: { user: { id: string } } | null) => {
       if (!alive) return;
-      if (!session?.user) { setUserId(null); setProfile(null); setThreads([]); }
-      else { setUserId(session.user.id); void loadData(session.user.id).catch(() => setStatus(t.failed)); }
+      setUserId(session?.user?.id ?? null);
+      setAuthReady(true);
+    });
+    void supabase.auth.getSession().then(({ data, error }: { data: { session: { user: { id: string } } | null }; error: unknown }) => {
+      if (!alive) return;
+      if (error) setStatus(t.failed);
+      setUserId(data.session?.user?.id ?? null);
+      setAuthReady(true);
+    }).catch(() => {
+      if (!alive) return;
+      setUserId(null);
+      setStatus(t.failed);
+      setAuthReady(true);
     });
     return () => { alive = false; authListener.subscription.unsubscribe(); };
-  }, [supabase, loadData, t.failed]);
+  }, [supabase, t.failed]);
+
+  useEffect(() => {
+    if (!supabase || !authReady || !userId) {
+      if (authReady && !userId) {
+        setProfile(null);
+        setThreads([]);
+        setMessages([]);
+        setGroups([]);
+      }
+      return;
+    }
+    let active = true;
+    void loadData(userId).catch(() => { if (active) setStatus(t.failed); });
+    return () => { active = false; };
+  }, [supabase, authReady, userId, loadData, t.failed]);
 
   const selected = threads.find(thread => thread.id === selectedId) ?? null;
   useEffect(() => { historyRequestRef.current += 1; setActiveThreadRoot(null); setHistoryHasMore(true); setHistoryLoading(false); }, [selectedId]);
@@ -1358,10 +1379,11 @@ export default function Raye2Client() {
 
   const reactionOptions = ["❤️", "👍", "😂", "✨", "🔥"];
   if (!supabase) return <main className={styles.authGate}><AuthBrand /><h1>{t.signIn}</h1><p>{t.signInText}</p><Link className={styles.primaryButton} href="/community#join">{t.signIn}</Link></main>;
-  if (!userId) return <main className={styles.authGate}><AuthBrand /><h1>{t.signIn}</h1><p>{t.signInText}</p><Link className={styles.primaryButton} href="/community#join">{t.signIn}</Link><Link className={styles.backLink} href="/">{t.home}</Link></main>;
+  if (!authReady) return <main className={styles.authGate}><AuthBrand /><h1>{t.loading}</h1><p>{t.signInText}</p><div className={styles.authSpinner} aria-hidden="true" /></main>;
+  if (!userId) return <main className={styles.authGate}><AuthBrand /><h1>{t.signIn}</h1><p>{status || t.signInText}</p><Link className={styles.primaryButton} href="/community#join">{t.signIn}</Link><Link className={styles.backLink} href="/">{t.home}</Link></main>;
 
   return (
-    <main className={styles.page} dir={isAr ? "rtl" : "ltr"} lang={locale}>
+    <main className={`${styles.page} ${mobilePane === "chat" ? styles.mobileChatOpen : ""}`} dir={isAr ? "rtl" : "ltr"} lang={locale}>
       <div className={styles.voiceGlobalWrap}>{supabase && userId && <Raye2VoiceControls supabase={supabase} userId={userId} conversationId={selected?.kind === "direct" ? selected.conversationId : null} peerUserId={selected?.kind === "direct" ? selected.otherUserId : null} peerName={selected?.title ?? ""} locale={locale} />}</div>
       <ShellTopBar locale={isAr ? "ar" : "en"} member={profile?.handle ? { handle: profile.handle } : null} onSignOut={() => void supabase.auth.signOut().then(() => router.push("/"))} />
                   <section className={styles.workspace}>
