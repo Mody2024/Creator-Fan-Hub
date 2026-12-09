@@ -310,10 +310,10 @@ export default function Raye2Client() {
       setUserId(session?.user?.id ?? null);
       setAuthReady(true);
     });
-    void supabase.auth.getSession().then(({ data, error }: { data: { session: { user: { id: string } } | null }; error: unknown }) => {
+    void supabase.auth.getUser().then(({ data, error }: { data: { user: { id: string } | null }; error: unknown }) => {
       if (!alive) return;
       if (error) setStatus(t.failed);
-      setUserId(data.session?.user?.id ?? null);
+      setUserId(data.user?.id ?? null);
       setAuthReady(true);
     }).catch(() => {
       if (!alive) return;
