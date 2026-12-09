@@ -62,3 +62,11 @@ test("platform invitation inventory loads automatically when its admin tab opens
   assert.match(invitePanel, /useEffect\(\(\) => \{[\s\S]*?raye2_list_platform_invites[\s\S]*?\}, \[supabase, isArabic\]\)/);
   assert.match(invitePanel, /Refresh invitations|تحديث الدعوات/);
 });
+
+test("password sign-in immediately hydrates the member UI and shows actionable auth errors", () => {
+  assert.match(community, /signInWithPassword\(\{ email: email\.trim\(\), password \}\)/);
+  assert.match(community, /const signedInUser = result\.data\.user/);
+  assert.match(community, /setMember\(\{ id: signedInUser\.id, handle: profile\?\.handle \?\? "member", displayName: profile\?\.display_name \?\? "Member" \}\)/);
+  assert.match(community, /email not confirmed/i);
+  assert.match(community, /invalid login credentials/i);
+});
