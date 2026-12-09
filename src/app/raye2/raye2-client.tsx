@@ -58,6 +58,7 @@ export default function Raye2Client() {
   const [locale, setLocale] = useState<Locale>("en");
   const [userId, setUserId] = useState<string | null>(null);
   const [authReady, setAuthReady] = useState(false);
+  const [chatRealtimeStatus, setChatRealtimeStatus] = useState<"connecting" | "live" | "offline">("connecting");
   const [profile, setProfile] = useState<Profile | null>(null);
   const [threads, setThreads] = useState<Thread[]>([]);
   const [messages, setMessages] = useState<Message[]>([]);
@@ -437,6 +438,7 @@ export default function Raye2Client() {
       setOnlineUserIds([]); setTypingUserIds([]);
       return;
     }
+    setChatRealtimeStatus("connecting");
     const channel = supabase.channel("raye2-room-" + selected.conversationId, { config: { presence: { key: userId } } })
       .on("presence", { event: "sync" }, () => {
         const state = channel.presenceState() as Record<string, Array<{ user_id?: string }>>;
@@ -537,8 +539,17 @@ export default function Raye2Client() {
         if (data) setNotifications(current => [data as NotificationItem, ...current.filter(item => item.id !== notificationId)].slice(0, 80));
       })
       .on("postgres_changes", { event: "*", schema: "public", table: "raye2_group_members" }, () => { void loadData(userId); })
-      .subscribe(async (status: string) => {
-        if (status === "SUBSCRIBED") await channel.track({ user_id: userId, online_at: new Date().toISOString() });
+      .subscribe((status: string) => {
+        if (status === "SUBSCRIBED") {
+          setChatRealtimeStatus("live");
+          void channel.track({ user_id: userId, online_at: new Date().toISOString() }).catch(() => setChatRealtimeStatus("offline"));
+          return;
+        }
+        if (status === "CHANNEL_ERROR" || status === "TIMED_OUT" || status === "CLOSED") {
+          setChatRealtimeStatus("offline");
+          return;
+        }
+        setChatRealtimeStatus("connecting");
       });
     realtimeChannel.current = channel;
     return () => {
@@ -549,6 +560,51 @@ export default function Raye2Client() {
       void supabase.removeChannel(channel);
     };
   }, [supabase, userId, selected?.conversationId, loadData]);
+
+  // If the Realtime websocket drops, keep the currently open conversation fresh
+  // without forcing the user to reload the page. Polling stops as soon as it reconnects.
+  useEffect(() => {
+    const conversationId = selected?.conversationId;
+    if (!supabase || !userId || !conversationId || chatRealtimeStatus === "live") return;
+    let active = true;
+    const refreshVisibleConversation = async () => {
+      if (!active || document.visibilityState !== "visible") return;
+      const { data, error } = await supabase.from("raye2_messages")
+        .select("id,conversation_id,sender_id,body,parent_message_id,edited_at,created_at,topic_id,attachment")
+        .eq("conversation_id", conversationId)
+        .order("created_at", { ascending: false })
+        .limit(60);
+      if (!active || error || !data?.length) return;
+      const latestFirst = data as Message[];
+      const chronological = [...latestFirst].reverse();
+      setMessages(current => {
+        const merged = new Map<string, Message>();
+        for (const message of current) {
+          if (message.conversation_id === conversationId) merged.set(message.id, message);
+        }
+        for (const message of chronological) merged.set(message.id, message);
+        const otherConversations = current.filter(message => message.conversation_id !== conversationId);
+        return [...otherConversations, ...Array.from(merged.values())].sort((a, b) => a.created_at.localeCompare(b.created_at));
+      });
+      const latest = latestFirst[0];
+      if (latest) {
+        setThreads(current => current.map(thread => thread.conversationId === conversationId && latest.created_at >= thread.updatedAt
+          ? { ...thread, lastMessage: latest.body, updatedAt: latest.created_at }
+          : thread).sort((a, b) => new Date(b.updatedAt).getTime() - new Date(a.updatedAt).getTime()));
+      }
+    };
+    const resume = () => { void refreshVisibleConversation(); };
+    void refreshVisibleConversation();
+    const timer = window.setInterval(resume, 6000);
+    document.addEventListener("visibilitychange", resume);
+    window.addEventListener("focus", resume);
+    return () => {
+      active = false;
+      window.clearInterval(timer);
+      document.removeEventListener("visibilitychange", resume);
+      window.removeEventListener("focus", resume);
+    };
+  }, [chatRealtimeStatus, selected?.conversationId, supabase, userId]);
 
   useEffect(() => {
     if (!supabase || !userId || !selected?.conversationId) return;
@@ -1202,10 +1258,21 @@ export default function Raye2Client() {
       recorder.start(1000);
       setVoiceRecording(true);
       setStatus(isAr ? "جارٍ تسجيل الرسالة الصوتية… اضغط إيقاف عند الانتهاء." : "Recording voice message… press Stop when finished.");
-    } catch {
+    } catch (caught) {
       recorderStreamRef.current?.getTracks().forEach(track => track.stop());
       recorderStreamRef.current = null;
-      setStatus(isAr ? "اسمح باستخدام الميكروفون لتسجيل رسالة صوتية." : "Allow microphone access to record a voice message.");
+      const errorName = caught instanceof Error ? caught.name : "";
+      if (errorName === "NotAllowedError" || errorName === "SecurityError") {
+        setStatus(isAr
+          ? "تم حظر الميكروفون. اسمح لـ Raye2 باستخدام الميكروفون من إعدادات أذونات الموقع في المتصفح."
+          : "Microphone access was blocked. Allow microphone access for Raye2 in your browser's site permissions.");
+      } else if (errorName === "NotFoundError" || errorName === "DevicesNotFoundError") {
+        setStatus(isAr ? "لم يتم العثور على ميكروفون متصل." : "No microphone was found on this device.");
+      } else if (errorName === "NotReadableError" || errorName === "AbortError") {
+        setStatus(isAr ? "الميكروفون مستخدم بالفعل أو غير متاح للنظام." : "The microphone is busy or unavailable to the browser.");
+      } else {
+        setStatus(isAr ? "تعذر تشغيل الميكروفون. تحقق من أذونات المتصفح وحاول مجددًا." : "Could not start the microphone. Check browser permissions and try again.");
+      }
     }
   }
 
