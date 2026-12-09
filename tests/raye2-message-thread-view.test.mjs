@@ -41,22 +41,22 @@ test("conversation history can be paged backward without losing the current scro
 
 test("message realtime events are scoped to the open conversation and applied without a second fetch", () => {
   const subscription = client.slice(client.indexOf('table: "raye2_messages"'), client.indexOf('table: "raye2_group_members"'));
-  assert.match(subscription, /eventType === "DELETE"/);
-  assert.match(subscription, /filter: "conversation_id=eq\\." \\+ selected\\.conversationId/);
-  assert.match(subscription, /const message = changed as Message/);
-  assert.doesNotMatch(subscription, /\\.eq\\("id", messageId\\)\\.maybeSingle\\(\\)/);
-  assert.match(subscription, /setMessages\\(current => current\\.some\\(item => item\\.id === message\\.id\\)/);
-  assert.match(subscription, /setPinnedMessages\\(current => current\\.filter\\(message => message\\.id !== messageId\\)/);
-  assert.match(subscription, /setThreads\\(current => current\\.map\\(thread =>/);
-  assert.doesNotMatch(subscription, /loadData\\(/);
+  assert.ok(subscription.includes('eventType === "DELETE"'));
+  assert.ok(subscription.includes('filter: "conversation_id=eq." + selected.conversationId'));
+  assert.ok(subscription.includes("const message = changed as Message"));
+  assert.equal(subscription.includes('.eq("id", messageId).maybeSingle()'), false);
+  assert.ok(subscription.includes("setMessages(current => current.some(item => item.id === message.id)"));
+  assert.ok(subscription.includes("setPinnedMessages(current => current.filter(message => message.id !== messageId)"));
+  assert.ok(subscription.includes("setThreads(current => current.map(thread =>"));
+  assert.equal(subscription.includes("loadData("), false);
 });
 
 test("visible chat incrementally polls for missed Realtime inserts even when the channel says live", () => {
   const polling = client.slice(client.indexOf("// Keep the open conversation fresh"), client.indexOf("const hasUnread = currentMessages"));
-  assert.match(polling, /\\.gte\\("created_at", latestCreatedAt\\)/);
-  assert.match(polling, /setInterval\\(resume, 3500\\)/);
-  assert.match(polling, /seenMessageIds/);
-  assert.doesNotMatch(polling, /chatRealtimeStatus === "live"/);
+  assert.ok(polling.includes('.gte("created_at", latestCreatedAt)'));
+  assert.ok(polling.includes("setInterval(resume, 3500)"));
+  assert.ok(polling.includes("seenMessageIds"));
+  assert.equal(polling.includes('chatRealtimeStatus === "live"'), false);
 });
 test("message realtime updates refresh sender identity and keep unread counts conversation-aware", () => {
   const subscription = client.slice(client.indexOf('table: "raye2_messages"'), client.indexOf('table: "raye2_group_members"'));
