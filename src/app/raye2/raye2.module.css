@@ -589,3 +589,51 @@
 @media (prefers-reduced-motion: reduce) {
   .authSpinner { animation: none; }
 }
+
+
+/* Keep horizontal controls scrollable on touch and desktop instead of clipping them. */
+.page, .page .workspace, .page .sidebar, .page .conversation,
+.page .threadList, .page .discoverPanel { min-width: 0; }
+.page .tabs, .page .topicBar, .page .chatHeader,
+.page .pinnedPanel > div, .page .groupVoiceRoster {
+  max-width: 100%;
+  min-width: 0;
+  overflow-x: auto;
+  overscroll-behavior-inline: contain;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: thin;
+  scrollbar-color: rgba(244, 244, 246, .28) transparent;
+}
+.page .tabs, .page .topicBar { flex-wrap: nowrap; }
+.page .tabs > button, .page .topicBar > button,
+.page .pinnedPanel > div > button, .page .groupVoiceRoster > div {
+  flex: 0 0 auto;
+}
+.page .chatHeader { flex-wrap: nowrap; }
+.page .chatHeader > * { flex-shrink: 0; }
+@media (hover: hover) and (pointer: fine) {
+  .page .tabs::-webkit-scrollbar,
+  .page .topicBar::-webkit-scrollbar,
+  .page .chatHeader::-webkit-scrollbar,
+  .page .pinnedPanel > div::-webkit-scrollbar,
+  .page .groupVoiceRoster::-webkit-scrollbar { height: 7px; }
+  .page .tabs::-webkit-scrollbar-thumb,
+  .page .topicBar::-webkit-scrollbar-thumb,
+  .page .chatHeader::-webkit-scrollbar-thumb,
+  .page .pinnedPanel > div::-webkit-scrollbar-thumb,
+  .page .groupVoiceRoster::-webkit-scrollbar-thumb {
+    border-radius: 999px;
+    background: rgba(244, 244, 246, .22);
+  }
+}
+@media (max-width: 767px) {
+  .page .tabs, .page .topicBar, .page .chatHeader,
+  .page .pinnedPanel > div, .page .groupVoiceRoster {
+    scrollbar-width: none;
+  }
+  .page .tabs::-webkit-scrollbar,
+  .page .topicBar::-webkit-scrollbar,
+  .page .chatHeader::-webkit-scrollbar,
+  .page .pinnedPanel > div::-webkit-scrollbar,
+  .page .groupVoiceRoster::-webkit-scrollbar { display: none; }
+}
