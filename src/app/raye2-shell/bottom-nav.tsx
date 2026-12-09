@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { useEffect, useState } from "react";
+import { getSupabaseBrowserClient } from "@/lib/supabase/browser";
 import { isPlatformNavActive } from "@/lib/platform-nav";
 import BottomSheet from "./bottom-sheet";
 import ShellIcon, { type ShellIconName } from "./shell-icons";
@@ -21,7 +22,7 @@ export default function BottomNav({ locale }: { locale: Locale }) {
   const pathname = usePathname() || "/";
   const t = T[locale];
   const [sheet, setSheet] = useState<Sheet>(null);
-  const [scrolledAway, setScrolledAway] = useState(false);
+  const [profileHref, setProfileHref] = useState<string | null>(null);
 
   const hidden = HIDDEN_EXACT.includes(pathname) || HIDDEN_PREFIXES.some(prefix => pathname === prefix || pathname.startsWith(prefix + "/"));
 
@@ -34,24 +35,29 @@ export default function BottomNav({ locale }: { locale: Locale }) {
     return () => { delete document.body.dataset.raye2Bottomnav; };
   }, [hidden]);
 
-  // Hide on scroll down, return on scroll up (feeds get the full screen; the bar is one flick away).
+  // Keep the phone navigation discoverable and resolve the signed-in member's public profile.
   useEffect(() => {
-    if (hidden) return;
-    let last = window.scrollY;
-    let ticking = false;
-    function onScroll() {
-      if (ticking) return;
-      ticking = true;
-      window.requestAnimationFrame(() => {
-        const y = window.scrollY;
-        const delta = y - last;
-        if (Math.abs(delta) > 8) { setScrolledAway(delta > 0 && y > 140); last = y; }
-        ticking = false;
-      });
-    }
-    window.addEventListener("scroll", onScroll, { passive: true });
-    return () => window.removeEventListener("scroll", onScroll);
-  }, [hidden]);
+    const supabase = getSupabaseBrowserClient();
+    if (!supabase) return;
+    let active = true;
+    const loadProfile = async (userId: string) => {
+      const { data, error } = await supabase.from("member_profiles").select("handle").eq("user_id", userId).maybeSingle();
+      if (!active) return;
+      setProfileHref(!error && data?.handle ? "/u/" + encodeURIComponent(data.handle) : null);
+    };
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+      if (!active) return;
+      if (!session?.user) { setProfileHref(null); return; }
+      // Run the profile query after the auth callback releases Supabase's internal lock.
+      window.setTimeout(() => { if (active) void loadProfile(session.user.id); }, 0);
+    });
+    void supabase.auth.getSession().then(({ data }) => {
+      if (!active) return;
+      if (data.session?.user) void loadProfile(data.session.user.id);
+      else setProfileHref(null);
+    });
+    return () => { active = false; authListener.subscription.unsubscribe(); };
+  }, []);
 
   if (hidden) return null;
 
@@ -65,7 +71,12 @@ export default function BottomNav({ locale }: { locale: Locale }) {
   ];
 
   const createItems = createItemsFor(locale);
-  const youItems = youItemsFor(locale);
+  const youItems = [
+    profileHref
+      ? { href: profileHref, icon: "user" as ShellIconName, label: locale === "ar" ? "ملفي الشخصي" : "My profile" }
+      : { href: "/community#join", icon: "user" as ShellIconName, label: locale === "ar" ? "تسجيل الدخول / إنشاء حساب" : "Sign in / Create account" },
+    ...youItemsFor(locale)
+  ];
 
   const renderTab = (tab: Tab) => (
     <Link key={tab.key} href={tab.href} className="raye2-bottom-tab" aria-current={tab.active ? "page" : undefined}>
@@ -76,7 +87,7 @@ export default function BottomNav({ locale }: { locale: Locale }) {
 
   return (
     <>
-      <nav className="raye2-bottom-nav" aria-label={t.nav} data-hidden={scrolledAway && !sheet ? "true" : "false"}>
+      <nav className="raye2-bottom-nav" aria-label={t.nav} data-hidden="false">
         {tabs.map(renderTab)}
         <button type="button" className="raye2-bottom-create" aria-haspopup="dialog" aria-expanded={sheet === "create"} onClick={() => setSheet("create")}>
           <span className="raye2-bottom-create-disc"><ShellIcon name="plus" size={26} strokeWidth={2.2} /></span>
