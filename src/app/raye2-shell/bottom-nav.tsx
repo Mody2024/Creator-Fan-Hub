@@ -45,13 +45,14 @@ export default function BottomNav({ locale }: { locale: Locale }) {
       if (!active) return;
       setProfileHref(!error && data?.handle ? "/u/" + encodeURIComponent(data.handle) : null);
     };
-    const { data: authListener } = supabase.auth.onAuthStateChange((_event, session) => {
+    const { data: authListener } = supabase.auth.onAuthStateChange((_event: string, session: { user: { id: string } } | null) => {
       if (!active) return;
       if (!session?.user) { setProfileHref(null); return; }
+      const userId = session.user.id;
       // Run the profile query after the auth callback releases Supabase's internal lock.
-      window.setTimeout(() => { if (active) void loadProfile(session.user.id); }, 0);
+      window.setTimeout(() => { if (active) void loadProfile(userId); }, 0);
     });
-    void supabase.auth.getSession().then(({ data }) => {
+    void supabase.auth.getSession().then(({ data }: { data: { session: { user: { id: string } } | null } }) => {
       if (!active) return;
       if (data.session?.user) void loadProfile(data.session.user.id);
       else setProfileHref(null);
