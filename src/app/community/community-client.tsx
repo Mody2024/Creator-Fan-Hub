@@ -261,7 +261,7 @@ export default function CommunityClient({ initialPosts, topics = [], selectedFee
         }
         const { data: profile } = await supabase.from("member_profiles").select("handle,display_name").eq("user_id", result.data.user.id).maybeSingle();
         setMember({ id: result.data.user.id, handle: profile?.handle ?? "member", displayName: profile?.display_name ?? "Member" });
-        router.refresh();
+        router.replace("/raye2");
       } else {
         const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
@@ -270,7 +270,7 @@ export default function CommunityClient({ initialPosts, topics = [], selectedFee
         // Hydrate the member UI directly instead of relying only on the background auth listener.
         const { data: profile } = await supabase.from("member_profiles").select("handle,display_name").eq("user_id", signedInUser.id).maybeSingle();
         setMember({ id: signedInUser.id, handle: profile?.handle ?? "member", displayName: profile?.display_name ?? "Member" });
-        router.refresh();
+        router.replace("/raye2");
       }
     } catch (error) {
       const message = error instanceof Error ? error.message : "";
