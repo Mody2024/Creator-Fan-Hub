@@ -165,3 +165,7 @@ values (
     )
   )
 );
+
+-- The invite RPC is intentionally callable only by signed-in members.
+revoke all on function public.raye2_join_group_invite(text) from public, anon;
+grant execute on function public.raye2_join_group_invite(text) to authenticated;
