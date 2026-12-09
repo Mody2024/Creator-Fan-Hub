@@ -67,3 +67,59 @@
 .raye2-community-page .raye2-modal-backdrop{position:fixed;inset:0;z-index:60;display:grid;place-items:center;padding:18px;background:rgba(11,11,13,.7);backdrop-filter:blur(8px)}
 .raye2-community-page .raye2-report-modal{width:min(100%,460px)}
 .raye2-community-page .raye2-report-reasons{display:flex;flex-wrap:wrap;gap:7px;margin-top:10px}
+
+
+/* Mobile join/sign-in panel: full-width controls, visible focus and keyboard-friendly sizing. */
+.raye2-auth-toggle {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+  margin-bottom: 14px;
+}
+.raye2-auth-toggle .raye2-action {
+  min-height: 44px;
+}
+.raye2-auth-form {
+  display: grid;
+  gap: 10px;
+  width: 100%;
+}
+.raye2-auth-form .raye2-search {
+  width: 100%;
+  min-width: 0;
+  min-height: 48px;
+  margin: 0 !important;
+  padding-inline: 14px;
+  box-sizing: border-box;
+  font-size: 16px;
+}
+.raye2-auth-form .button-primary {
+  width: 100%;
+  min-height: 48px;
+  margin: 0;
+}
+.raye2-auth-forgot {
+  justify-self: start;
+  min-height: 40px;
+  padding: 8px 0;
+  border: 0;
+  background: transparent;
+  color: var(--raye2-ds-muted, #a1a1aa);
+  text-decoration: underline;
+  cursor: pointer;
+}
+
+@media (max-width: 767px) {
+  .raye2-community-page .raye2-feed-column {
+    width: 100%;
+    min-width: 0;
+    padding-inline: 12px;
+  }
+  .raye2-community-page #join {
+    scroll-margin-top: 72px;
+    padding: 18px;
+  }
+  .raye2-auth-form .raye2-search {
+    min-height: 50px;
+  }
+}
