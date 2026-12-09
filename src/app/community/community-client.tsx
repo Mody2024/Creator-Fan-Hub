@@ -248,25 +248,39 @@ export default function CommunityClient({ initialPosts, topics = [], selectedFee
         if (!/^[0-9a-f]{64}$/i.test(accessInvite.trim())) throw new Error("A valid Raye2 invitation is required.");
         const result = await supabase.auth.signUp({ email: email.trim(), password, options: { data: { raye2_access_invite: accessInvite.trim().toLowerCase() } } });
         if (result.error) throw result.error;
-        if (!result.data.session) {
-          setStatus("Check your email to confirm your account, then sign in here.");
-        } else {
-          if (handle.trim()) {
-            const safeHandle = handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0,24);
-            if (safeHandle.length >= 3) {
-              const { error } = await supabase.from("member_profiles").update({ handle: safeHandle, display_name: handle.trim().slice(0,40) }).eq("user_id", result.data.user!.id);
-              if (error) setStatus("Account created. Your profile handle can be edited later in profile settings.");
-            }
-          }
-          router.refresh();
+        if (!result.data.session || !result.data.user) {
+          setStatus("Check your email to confirm your account, then switch to Sign in here.");
+          return;
         }
+        if (handle.trim()) {
+          const safeHandle = handle.toLowerCase().replace(/[^a-z0-9_]/g, "").slice(0,24);
+          if (safeHandle.length >= 3) {
+            const { error } = await supabase.from("member_profiles").update({ handle: safeHandle, display_name: handle.trim().slice(0,40) }).eq("user_id", result.data.user.id);
+            if (error) setStatus("Account created. Your profile handle can be edited later in profile settings.");
+          }
+        }
+        const { data: profile } = await supabase.from("member_profiles").select("handle,display_name").eq("user_id", result.data.user.id).maybeSingle();
+        setMember({ id: result.data.user.id, handle: profile?.handle ?? "member", displayName: profile?.display_name ?? "Member" });
+        router.refresh();
       } else {
         const result = await supabase.auth.signInWithPassword({ email: email.trim(), password });
         if (result.error) throw result.error;
+        const signedInUser = result.data.user;
+        if (!result.data.session || !signedInUser) throw new Error("Sign-in did not return an active session. Please try again.");
+        // Hydrate the member UI directly instead of relying only on the background auth listener.
+        const { data: profile } = await supabase.from("member_profiles").select("handle,display_name").eq("user_id", signedInUser.id).maybeSingle();
+        setMember({ id: signedInUser.id, handle: profile?.handle ?? "member", displayName: profile?.display_name ?? "Member" });
         router.refresh();
       }
-    } catch {
-      setStatus("We could not complete sign-in. Check your details and connection, then try again.");
+    } catch (error) {
+      const message = error instanceof Error ? error.message : "";
+      if (/email not confirmed/i.test(message)) {
+        setStatus("Please confirm your email address using the link we sent you, then sign in again.");
+      } else if (/invalid login credentials/i.test(message)) {
+        setStatus("Email or password is incorrect. Check both and try again.");
+      } else {
+        setStatus(message || "We could not complete sign-in. Check your details and connection, then try again.");
+      }
     } finally { setBusy(false); }
   }
 
