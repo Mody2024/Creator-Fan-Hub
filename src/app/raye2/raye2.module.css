@@ -594,7 +594,7 @@
 /* Keep horizontal controls scrollable on touch and desktop instead of clipping them. */
 .page, .page .workspace, .page .sidebar, .page .conversation,
 .page .threadList, .page .discoverPanel { min-width: 0; }
-.page .tabs, .page .topicBar, .page .chatHeader,
+.page .tabs, .page .topicBar, .page .chatHeader, .page .platformNav, .page .mobilePlatformNav,
 .page .pinnedPanel > div, .page .groupVoiceRoster {
   max-width: 100%;
   min-width: 0;
@@ -604,8 +604,8 @@
   scrollbar-width: thin;
   scrollbar-color: rgba(244, 244, 246, .28) transparent;
 }
-.page .tabs, .page .topicBar { flex-wrap: nowrap; }
-.page .tabs > button, .page .topicBar > button,
+.page .tabs, .page .topicBar, .page .platformNav, .page .mobilePlatformNav { flex-wrap: nowrap; }
+.page .tabs > button, .page .topicBar > button, .page .platformNav > *, .page .mobilePlatformNav > *,
 .page .pinnedPanel > div > button, .page .groupVoiceRoster > div {
   flex: 0 0 auto;
 }
@@ -614,11 +614,15 @@
 @media (hover: hover) and (pointer: fine) {
   .page .tabs::-webkit-scrollbar,
   .page .topicBar::-webkit-scrollbar,
+  .page .platformNav::-webkit-scrollbar,
+  .page .mobilePlatformNav::-webkit-scrollbar,
   .page .chatHeader::-webkit-scrollbar,
   .page .pinnedPanel > div::-webkit-scrollbar,
   .page .groupVoiceRoster::-webkit-scrollbar { height: 7px; }
   .page .tabs::-webkit-scrollbar-thumb,
   .page .topicBar::-webkit-scrollbar-thumb,
+  .page .platformNav::-webkit-scrollbar-thumb,
+  .page .mobilePlatformNav::-webkit-scrollbar-thumb,
   .page .chatHeader::-webkit-scrollbar-thumb,
   .page .pinnedPanel > div::-webkit-scrollbar-thumb,
   .page .groupVoiceRoster::-webkit-scrollbar-thumb {
@@ -627,12 +631,14 @@
   }
 }
 @media (max-width: 767px) {
-  .page .tabs, .page .topicBar, .page .chatHeader,
+  .page .tabs, .page .topicBar, .page .chatHeader, .page .platformNav, .page .mobilePlatformNav,
   .page .pinnedPanel > div, .page .groupVoiceRoster {
     scrollbar-width: none;
   }
   .page .tabs::-webkit-scrollbar,
   .page .topicBar::-webkit-scrollbar,
+  .page .platformNav::-webkit-scrollbar,
+  .page .mobilePlatformNav::-webkit-scrollbar,
   .page .chatHeader::-webkit-scrollbar,
   .page .pinnedPanel > div::-webkit-scrollbar,
   .page .groupVoiceRoster::-webkit-scrollbar { display: none; }
