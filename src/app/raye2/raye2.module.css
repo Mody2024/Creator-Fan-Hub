@@ -475,3 +475,117 @@
 .historyPager button:focus-visible{outline:2px solid var(--r-accent);outline-offset:3px}
 
 .page .voiceMessagePlayer{display:block;width:min(320px,100%);height:42px;margin-top:8px;border-radius:12px}
+
+
+/* Raye2 mobile chat: fit the phone viewport instead of adding a second screen below it. */
+.authSpinner {
+  width: 28px;
+  height: 28px;
+  margin-top: 18px;
+  border: 3px solid rgba(244,244,246,.16);
+  border-top-color: #4d8df6;
+  border-radius: 50%;
+  animation: raye2-auth-spin .8s linear infinite;
+}
+@keyframes raye2-auth-spin { to { transform: rotate(360deg); } }
+
+@media (max-width: 767px) {
+  .page.mobileChatOpen {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100dvh;
+    min-height: 0;
+    overflow: hidden;
+    padding-bottom: 0;
+  }
+  .page.mobileChatOpen .voiceGlobalWrap {
+    flex: 0 0 auto;
+    width: 100%;
+    max-width: none;
+    padding: 4px 10px 0;
+  }
+  .page.mobileChatOpen :global(.raye2-shell-top) {
+    flex: 0 0 58px;
+  }
+  .page.mobileChatOpen .workspace {
+    flex: 1 1 auto;
+    width: 100%;
+    min-height: 0;
+    height: auto;
+    max-width: none;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+  }
+  .page.mobileChatOpen .conversation {
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    height: 100%;
+    min-height: 0;
+    overflow: hidden;
+    border: 0;
+    border-radius: 0;
+  }
+  .page.mobileChatOpen .chatHeader {
+    flex: 0 0 auto;
+    min-width: 0;
+    flex-wrap: nowrap;
+    overflow-x: auto;
+    overscroll-behavior-inline: contain;
+    scrollbar-width: none;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page.mobileChatOpen .chatHeader::-webkit-scrollbar { display: none; }
+  .page.mobileChatOpen .chatHeading {
+    flex: 1 0 112px;
+    min-width: 112px;
+  }
+  .page.mobileChatOpen .chatHeader > button {
+    flex: 0 0 auto;
+    min-width: 40px;
+    min-height: 40px;
+    padding-inline: 9px;
+  }
+  .page.mobileChatOpen .messageArea {
+    flex: 1 1 auto;
+    min-height: 0;
+    overflow-y: auto;
+    overscroll-behavior: contain;
+    -webkit-overflow-scrolling: touch;
+  }
+  .page.mobileChatOpen .composerWrap {
+    flex: 0 0 auto;
+    min-width: 0;
+    padding: 6px 10px calc(8px + env(safe-area-inset-bottom));
+    background: #0b0b0d;
+  }
+  .page.mobileChatOpen .composer {
+    gap: 5px;
+    padding: 5px;
+    border-radius: 18px;
+  }
+  .page.mobileChatOpen .composer textarea {
+    min-height: 42px;
+    max-height: 120px;
+    padding: 8px 2px;
+    font-size: 16px;
+  }
+  .page.mobileChatOpen .composer button[type="submit"] {
+    min-width: 58px;
+    height: 42px;
+    padding-inline: 13px;
+  }
+  .page.mobileChatOpen .composer .miniButton {
+    display: grid;
+    place-items: center;
+    min-width: 40px;
+    min-height: 40px;
+    padding: 7px;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .authSpinner { animation: none; }
+}
